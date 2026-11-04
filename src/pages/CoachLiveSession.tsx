@@ -106,6 +106,7 @@ export default function CoachLiveSession({
     try {
       await persistSession({
         status: "completed",
+        participantPause: false,
         completedAt: serverTimestamp(),
         phase: activePhases.length + 1,
         "answers.participant_screen": "summary",
@@ -211,6 +212,7 @@ export default function CoachLiveSession({
     ? sessionState?.answers?.[currentStep.id]
     : undefined;
   const sessionCompleted = sessionState?.status === "completed";
+  const sharedSummary = buildSessionSummary(sessionState || {});
   const awaitingChoice =
     !sessionCompleted && (sessionState?.phase ?? 0) > activePhases.length;
   const baseStepTitle = currentStep
@@ -330,39 +332,40 @@ export default function CoachLiveSession({
           {connectionError}
         </p>
       )}
-      {(sessionState?.participantPause || meditationActive) && (
-        <aside
-          className="fixed bottom-3 left-3 right-3 z-40 max-w-4xl mx-auto space-y-2 print:hidden"
-          aria-label="מצב המפגש כעת"
-        >
-          {sessionState?.participantPause && (
-            <div
-              role="alert"
-              className="rounded-2xl bg-[#123e3c] border-2 border-teal-200 text-white p-3 shadow-2xl"
-            >
-              <p className="font-bold">המשתתף ביקש לעצור</p>
-              <p className="text-sm">
-                עצרו את ההתקדמות ובררו מה מתאים לו. ההמשך בידיו.
-              </p>
-            </div>
-          )}
-          {meditationActive && (
-            <div
-              role="alert"
-              className="rounded-2xl bg-[#473553] border-2 border-fuchsia-200 text-white p-3 shadow-2xl"
-            >
-              <p className="font-bold">נכנסנו להתבוננות חווייתית עם המנחה</p>
-              <p className="text-sm mt-1">{stepTitle}</p>
-              <p className="text-sm mt-1">
-                {experientialConsent
-                  ? "המשתתף אישר להמשיך עם המנחה; אפשר לעצור בכל רגע."
-                  : "ממתינים לרצון מפורש של המשתתף לפני ההתקדמות."}{" "}
-                מוזיקה היא בחירה אפשרית בלבד.
-              </p>
-            </div>
-          )}
-        </aside>
-      )}
+      {!sessionCompleted &&
+        (sessionState?.participantPause || meditationActive) && (
+          <aside
+            className="fixed bottom-3 left-3 right-3 z-40 max-w-4xl mx-auto space-y-2 print:hidden"
+            aria-label="מצב המפגש כעת"
+          >
+            {sessionState?.participantPause && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-[#123e3c] border-2 border-teal-200 text-white p-3 shadow-2xl"
+              >
+                <p className="font-bold">המשתתף ביקש לעצור</p>
+                <p className="text-sm">
+                  עצרו את ההתקדמות ובררו מה מתאים לו. ההמשך בידיו.
+                </p>
+              </div>
+            )}
+            {meditationActive && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-[#473553] border-2 border-fuchsia-200 text-white p-3 shadow-2xl"
+              >
+                <p className="font-bold">נכנסנו להתבוננות חווייתית עם המנחה</p>
+                <p className="text-sm mt-1">{stepTitle}</p>
+                <p className="text-sm mt-1">
+                  {experientialConsent
+                    ? "המשתתף אישר להמשיך עם המנחה; אפשר לעצור בכל רגע."
+                    : "ממתינים לרצון מפורש של המשתתף לפני ההתקדמות."}{" "}
+                  מוזיקה היא בחירה אפשרית בלבד.
+                </p>
+              </div>
+            )}
+          </aside>
+        )}
       {mechanism && (
         <div className="px-6 py-3 text-sm text-teal-200 bg-teal-400/5">
           הצעת המנחה לבירור, טרם אומתה: {mechanism.title} ·{" "}
@@ -519,37 +522,26 @@ export default function CoachLiveSession({
           )}
 
           <div className="bg-[#11131a] rounded-2xl border border-white/5 p-6">
-            <h3 className="text-amber-400 font-bold mb-4">המעגל במפגש הזה</h3>
+            <h3 className="text-amber-400 font-bold mb-4">
+              {sharedSummary.mapTitle}
+            </h3>
             <ol className="space-y-3">
-              {buildSessionSummary(sessionState || {}).loop.map((part) => (
+              {sharedSummary.map.map((part) => (
                 <li key={part.id} className="rounded-xl bg-black/30 p-3">
                   <p className="text-xs text-teal-200 mb-1">{part.label}</p>
-                  <p className="text-sm">{part.value || "נשאר פתוח לבירור"}</p>
+                  <p className="text-sm">
+                    {part.value || "לא נרשמה תשובה במפגש"}
+                  </p>
                 </li>
               ))}
             </ol>
-            {journeyStage === 3 && (
+            {sharedSummary.details.length > 0 && (
               <div className="mt-4 space-y-2 text-sm">
-                <p>
-                  מה ההגנה נותנת:{" "}
-                  {sessionState?.answers?.s3_step_2_secondary_gain ||
-                    "טרם נאמר"}
-                </p>
-                <p>
-                  הצורך שחשוב לשמור:{" "}
-                  {sessionState?.answers?.s3_step_3_need || "טרם נאמר"}
-                </p>
-              </div>
-            )}
-            {journeyStage === 4 && (
-              <div className="mt-4 space-y-2 text-sm">
-                <p>
-                  המטרה:{" "}
-                  {sessionState?.answers?.s4_step_1_what_i_want || "בבירור"}
-                </p>
-                <p>
-                  הצעד: {sessionState?.answers?.s4_step_6_action || "בבירור"}
-                </p>
+                {sharedSummary.details.map((part) => (
+                  <p key={part.id}>
+                    {part.label}: {part.value}
+                  </p>
+                ))}
               </div>
             )}
           </div>

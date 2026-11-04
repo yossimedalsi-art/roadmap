@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useDialogFocus } from "../lib/useDialogFocus";
 import type { GuidedSession, Trainee } from "../lib/sessionTypes";
+import { buildSessionSummary } from "../lib/sessionSummary";
 import type { User } from "firebase/auth";
 import {
   collection,
@@ -191,12 +192,9 @@ export default function CoachDashboard({ user }: { user: User }) {
         isYouthMode: isYouthMode,
         createdAt: serverTimestamp(),
         sessionNumber: traineeSessions.length + 1,
-        previousAgreement:
-          lastSession?.answers?.["step_9_resource_action"] ||
-          lastSession?.answers?.["s2_step_9_agreement"] ||
-          lastSession?.answers?.["s3_step_9_new_contract"] ||
-          lastSession?.answers?.["s4_step_6_action"] ||
-          null,
+        previousAgreement: lastSession
+          ? buildSessionSummary(lastSession).homework
+          : null,
         previousArchetype: lastSession?.archetype || null,
         previousEnvironment: lastSession?.environment || null,
       });

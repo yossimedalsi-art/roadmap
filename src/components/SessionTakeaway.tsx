@@ -110,9 +110,9 @@ export default function SessionTakeaway({
         )}
       </section>
       <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
-        <h2 className="text-xl font-bold mb-4">המעגל שביררנו</h2>
+        <h2 className="text-xl font-bold mb-4">{summary.mapTitle}</h2>
         <ol className="grid sm:grid-cols-2 gap-3">
-          {summary.loop.map((part, index) => (
+          {summary.map.map((part, index) => (
             <li
               key={part.id}
               className="rounded-xl border border-white/10 bg-black/10 p-4"
@@ -122,12 +122,18 @@ export default function SessionTakeaway({
               </p>
               <p className="text-sm leading-6 whitespace-pre-wrap">
                 {part.value || (
-                  <span className="text-slate-400">נשאר פתוח לבירור</span>
+                  <span className="text-slate-400">לא נרשמה תשובה במפגש</span>
                 )}
               </p>
             </li>
           ))}
         </ol>
+        {summary.details.map((part) => (
+          <p key={part.id} className="mt-4 leading-7">
+            <strong>{part.label}: </strong>
+            {part.value}
+          </p>
+        ))}
         <div className="mt-5 border-t border-white/10 pt-4">
           <h3 className="font-bold mb-2">מה לקחנו להמשך</h3>
           <p className="leading-7">{summary.reflection}</p>

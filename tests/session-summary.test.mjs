@@ -64,6 +64,102 @@ test("all stages produce an automatic task without an approval field", () => {
   assert.match(tasks[1].homework, /הסבר אפשרי נוסף/);
   assert.match(tasks[2].practice.review, /עבודת העומק ממשיכים עם המנחה/);
 });
+
+test("independence maps the actual goal, capability, obstacle and action rather than an unasked emotional loop", () => {
+  const session = {
+    journeyStage: 4,
+    trigger: "עלה רעיון לחוג חדש",
+    answers: {
+      s4_step_1_what_i_want: "ללמוד לצלם",
+      s4_step_2_capability: "כבר התאמנתי פעמיים",
+      s4_step_3_blocker_impact: "מחכה להיות מוכן לגמרי",
+      s4_step_4_secondary_gain: "ליצור משהו שמעניין אותי",
+      s4_step_6_action: "לצלם תמונה אחת ביום שישי",
+    },
+  };
+  const summary = buildSessionSummary(session);
+  assert.equal(summary.mapTitle, "הכיוון והדרך קדימה");
+  assert.deepEqual(
+    summary.map.map((part) => part.value),
+    [
+      session.trigger,
+      session.answers.s4_step_1_what_i_want,
+      session.answers.s4_step_3_blocker_impact,
+      session.answers.s4_step_6_action,
+    ],
+  );
+  assert.deepEqual(
+    summary.details.map((part) => part.value),
+    [
+      session.answers.s4_step_2_capability,
+      session.answers.s4_step_4_secondary_gain,
+    ],
+  );
+  assert.equal(summary.loop[2].value, undefined);
+  assert.equal(summary.loop[3].value, undefined);
+  const html = summaryPrintHtml(session);
+  for (const part of [...summary.map, ...summary.details])
+    assert.ok(html.includes(part.value));
+  assert.doesNotMatch(html, /לא נרשמה תשובה|נשאר פתוח/);
+});
+
+test("each mapping stage uses recorded answers and prioritizes canonical answers over stale supplemental values", () => {
+  const first = buildSessionSummary({
+    journeyStage: 1,
+    answers: {
+      step_2_trigger: "אירוע שנבחר",
+      step_6_thought: "משמעות מעודכנת",
+      step_3_feeling: "תסכול",
+      step_5_urge: "ביקשתי זמן",
+      loop_meaning: "משמעות קודמת",
+      loop_emotion: "רגש קודם",
+      loop_reaction: "תגובה קודמת",
+    },
+  });
+  assert.deepEqual(
+    first.map.map((part) => part.value),
+    ["אירוע שנבחר", "משמעות מעודכנת", "תסכול", "ביקשתי זמן"],
+  );
+  const second = buildSessionSummary({
+    journeyStage: 2,
+    answers: {
+      s2_step_2_trigger: "אירוע אחר",
+      s2_step_3_interpretation: "פירוש אישי",
+      loop_emotion: "אכזבה",
+      s2_step_5_reaction: "שאלתי מה הכוונה",
+    },
+  });
+  assert.deepEqual(
+    second.map.map((part) => part.value),
+    ["אירוע אחר", "פירוש אישי", "אכזבה", "שאלתי מה הכוונה"],
+  );
+  const third = buildSessionSummary({
+    journeyStage: 3,
+    answers: {
+      s3_step_1_trigger: "אירוע לבירור",
+      loop_meaning: "משמעות שנתתי",
+      loop_emotion: "חשש",
+      s3_step_2b_reaction: "התרחקתי",
+      s3_step_3_need: "מקום לרצון שלי",
+      new_quality: "גמישות",
+    },
+  });
+  assert.deepEqual(
+    third.map.map((part) => part.value),
+    ["אירוע לבירור", "משמעות שנתתי", "חשש", "התרחקתי"],
+  );
+  assert.deepEqual(
+    third.details.map((part) => part.value),
+    ["גמישות", "מקום לרצון שלי"],
+  );
+  assert.equal(
+    buildSessionSummary({
+      journeyStage: 2,
+      answers: { s2_step_4_sensitive_spot: "שייכות" },
+    }).map[2].value,
+    undefined,
+  );
+});
 test("different session choices produce different exercises in the same stage", () => {
   const request = buildSessionSummary({
     journeyStage: 2,
@@ -252,6 +348,30 @@ test("personal actions and actual support survive task generation", () => {
     assert.match(summary.homework, /לבקש עשר דקות לסיים את היצירה/);
     assert.match(summary.homework, /הקשבה/);
   }
+});
+
+test("a manually adapted exercise also changes the title and review so unrelated automatic instructions are not shown", () => {
+  const summary = buildSessionSummary({
+    journeyStage: 4,
+    answers: {
+      s4_step_6_action: "זמן קצר שאקדיש לדבר שבחרתי",
+      homework_proposal: "לשוחח עם המדריך ביום שלישי ולברר איזה ציוד צריך",
+    },
+  });
+  assert.equal(
+    summary.homework,
+    "לשוחח עם המדריך ביום שלישי ולברר איזה ציוד צריך",
+  );
+  assert.equal(summary.practice.title, "התרגול שהותאם במפגש");
+  assert.match(summary.practice.review, /מתוך התרגול/);
+  assert.notEqual(summary.taskSuggestion, summary.homework);
+  assert.match(
+    summaryPrintHtml({
+      journeyStage: 4,
+      answers: { homework_proposal: summary.homework },
+    }),
+    /התרגול שהותאם במפגש/,
+  );
 });
 
 test("coach and participant can share the event-specific meaning title without overriding an unknown personal event", () => {

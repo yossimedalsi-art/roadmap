@@ -24,7 +24,8 @@ export function summaryPrintHtml(session: SummarySession) {
     <section><h2>${summary.patternConfirmed ? "הדפוס שביררנו יחד" : "הדפוס לבדיקה"}</h2><strong>${escape(summary.pattern?.title || "הבירור עדיין פתוח")}</strong>
     ${summary.pattern ? `<p>${escape(summary.pattern.description)}</p>` : ""}
     ${summary.resourceName ? `<p>כוח לתמיכה: ${escape(summary.resourceName)}</p>` : ""}</section>
-    <section><h2>המעגל שביררנו</h2><ol>${summary.loop.map((part) => `<li><strong>${escape(part.label)}:</strong> ${escape(part.value || "נשאר פתוח לבירור")}</li>`).join("")}</ol>
+    <section><h2>${escape(summary.mapTitle)}</h2><ol>${summary.map.map((part) => `<li><strong>${escape(part.label)}:</strong> ${escape(part.value || "לא נרשמה תשובה במפגש")}</li>`).join("")}</ol>
+    ${summary.details.map((part) => `<p><strong>${escape(part.label)}:</strong> ${escape(part.value || "")}</p>`).join("")}
     <h2>מה לקחנו להמשך</h2><p>${escape(summary.reflection)}</p>${summary.takeaway ? `<h3>במילים שלך</h3><p>${escape(summary.takeaway)}</p>` : ""}</section>
     <section><small>${escape(summary.practice.purpose)}</small><h2>התרגול שלי לשבוע · ${escape(summary.practice.title)}</h2><p>${escape(summary.homework)}</p><p><strong>למפגש הבא:</strong> ${escape(summary.practice.review)}</p></section>
   </body></html>`;

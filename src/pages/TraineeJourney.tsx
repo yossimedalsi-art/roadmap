@@ -107,6 +107,11 @@ export default function TraineeJourney({
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const [draft, setDraft] = useState("");
+  const [contextDrafts, setContextDrafts] = useState<{
+    scope: string;
+    values: Record<string, string>;
+  }>({ scope: "", values: {} });
+  const contextDraftsRef = useRef(contextDrafts);
   const [loadedSessionId, setLoadedSessionId] = useState<string | null>(
     preview ? "preview" : null,
   );
@@ -148,7 +153,15 @@ export default function TraineeJourney({
           setShowResource(false);
           setEditingAction(false);
         }
-        if (next.phase !== sessionRef.current?.phase) setDraft("");
+        if (
+          next.phase !== sessionRef.current?.phase ||
+          loadedSessionIdRef.current !== sessionId
+        ) {
+          setDraft("");
+          const emptyDrafts = { scope: "", values: {} };
+          contextDraftsRef.current = emptyDrafts;
+          setContextDrafts(emptyDrafts);
+        }
         loadedSessionIdRef.current = sessionId;
         setLoadedSessionId(sessionId);
         sessionRef.current = next;
@@ -167,6 +180,15 @@ export default function TraineeJourney({
   // Only user actions write patches. Receiving a coach snapshot never writes it back.
   // Dot paths preserve answers written concurrently by the coach.
   async function save(patch: DocumentData) {
+    const afterNavigationSaved = () => {
+      if (typeof patch.phase === "number") {
+        setDraft("");
+        setEditingAction(false);
+        const emptyDrafts = { scope: "", values: {} };
+        contextDraftsRef.current = emptyDrafts;
+        setContextDrafts(emptyDrafts);
+      }
+    };
     // Screen metadata travels with the explicit navigation action. It is never
     // replayed from snapshots, so the coach can mirror the opening faithfully.
     if (
@@ -191,7 +213,9 @@ export default function TraineeJourney({
     if (preview && suppliedPreviewSession && onPreviewSave) {
       setSaving(true);
       try {
-        return await onPreviewSave(patch);
+        const saved = await onPreviewSave(patch);
+        if (saved) afterNavigationSaved();
+        return saved;
       } finally {
         setSaving(false);
       }
@@ -207,6 +231,7 @@ export default function TraineeJourney({
       }
       sessionRef.current = next;
       setSession(next);
+      afterNavigationSaved();
       return true;
     }
     if (
@@ -222,6 +247,7 @@ export default function TraineeJourney({
       if (loadedSessionIdRef.current !== writingSessionId) return false;
       setPendingWrite(null);
       setSyncError(false);
+      afterNavigationSaved();
       return true;
     } catch {
       if (loadedSessionIdRef.current === writingSessionId) {
@@ -269,8 +295,54 @@ export default function TraineeJourney({
         /\[רווח\]/g,
         answers.s3_step_2_secondary_gain || "מה שההגנה מנסה להשיג",
       );
-  const writeAnswer = (id: string, value: string, extra: DocumentData = {}) =>
-    save({ [`answers.${id}`]: value, ...extra });
+  const contextScope = `${sessionId || "preview"}:${stage}:${phase}:${session?.trigger || ""}`;
+  const contextValue = (key: string) =>
+    contextDrafts.scope === contextScope
+      ? (contextDrafts.values[key] ?? answers[key] ?? "")
+      : answers[key] || "";
+  function editContext(key: string, value: string) {
+    const values =
+      contextDraftsRef.current.scope === contextScope
+        ? contextDraftsRef.current.values
+        : {};
+    const nextDrafts = {
+      scope: contextScope,
+      values: { ...values, [key]: value },
+    };
+    contextDraftsRef.current = nextDrafts;
+    setContextDrafts(nextDrafts);
+  }
+  function contextPatch() {
+    if (contextDraftsRef.current.scope !== contextScope) return {};
+    return Object.fromEntries(
+      Object.entries(contextDraftsRef.current.values)
+        .filter(([key, value]) => value !== (answers[key] || ""))
+        .map(([key, value]) => [`answers.${key}`, value]),
+    );
+  }
+  function saveContextOnBlur(event: React.FocusEvent<HTMLInputElement>) {
+    if (
+      event.relatedTarget instanceof Element &&
+      event.relatedTarget.closest("button")
+    )
+      return;
+    const patch = contextPatch();
+    if (Object.keys(patch).length) void save(patch);
+  }
+  const writeAnswer = async (
+    id: string,
+    value: string,
+    extra: DocumentData = {},
+  ) => {
+    const saved = await save({
+      ...contextPatch(),
+      [`answers.${id}`]: value,
+      ...extra,
+    });
+    // A deliberately selected answer replaces an earlier free-text draft.
+    if (saved && id === step?.id) setDraft("");
+    return saved;
+  };
   const selectedClass = (selected: boolean) =>
     `rounded-2xl border p-4 text-right transition ${selected ? "border-teal-300 bg-teal-300/10 text-white" : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/30 hover:bg-white/[0.06]"}`;
   const buttonClass =
@@ -290,7 +362,9 @@ export default function TraineeJourney({
 
   async function next() {
     const nextPhase = phase + 1;
-    if (await save({ phase: nextPhase })) {
+    const answerPatch =
+      step && draft.trim() ? { [`answers.${step.id}`]: draft.trim() } : {};
+    if (await save({ ...contextPatch(), ...answerPatch, phase: nextPhase })) {
       setDraft("");
       window.scrollTo(0, 0);
     }
@@ -304,13 +378,15 @@ export default function TraineeJourney({
           ? "s2_step_8_new_action"
           : "step_9_resource_action";
   const action = chosenAction(answers[actionKey]);
-  const complete = phase > phases.length;
+  const complete = session?.status === "completed" || phase > phases.length;
+  const paused = !complete && !!session?.participantPause;
   const needsChoice =
     complete && !answers.choice_moment && session?.status !== "completed";
   const finishChoice = (choice: string) =>
     writeAnswer("choice_moment", choice, {
       status: "completed",
       completedAt: serverTimestamp(),
+      participantPause: false,
       "answers.participant_screen": "summary",
     });
 
@@ -378,14 +454,16 @@ export default function TraineeJourney({
               המפה
             </button>
           )}
-          <button
-            disabled={saving}
-            onClick={() => save({ participantPause: true })}
-            className="rounded-xl border border-white/15 px-3 py-2 text-sm flex gap-2 items-center"
-          >
-            <Pause className="h-4 w-4" />
-            רגע לעצמי
-          </button>
+          {!complete && (
+            <button
+              disabled={saving}
+              onClick={() => save({ participantPause: true })}
+              className="rounded-xl border border-white/15 px-3 py-2 text-sm flex gap-2 items-center"
+            >
+              <Pause className="h-4 w-4" />
+              רגע לעצמי
+            </button>
+          )}
         </div>
       </header>
       {syncError && (
@@ -832,16 +910,14 @@ export default function TraineeJourney({
                     <label className="text-sm">
                       איזה משפט עבר בראש לפני התגובה?
                       <input
-                        key={answers.loop_meaning || ""}
                         list="loop-meaning-options"
                         className="hc-input mt-2 w-full"
-                        defaultValue={answers.loop_meaning || ""}
+                        value={contextValue("loop_meaning")}
                         placeholder="משפט משלך, או דוגמה מהרשימה"
-                        disabled={saving}
-                        onBlur={(e) => {
-                          if (e.target.value !== (answers.loop_meaning || ""))
-                            writeAnswer("loop_meaning", e.target.value);
-                        }}
+                        onChange={(e) =>
+                          editContext("loop_meaning", e.target.value)
+                        }
+                        onBlur={saveContextOnBlur}
                       />
                       <datalist id="loop-meaning-options">
                         {[
@@ -857,16 +933,14 @@ export default function TraineeJourney({
                   <label className="text-sm">
                     איזו הרגשה ליוותה את הרגע הזה?
                     <input
-                      key={answers.loop_emotion || ""}
                       list="loop-emotion-options"
                       className="hc-input mt-2 w-full"
-                      defaultValue={answers.loop_emotion || ""}
+                      value={contextValue("loop_emotion")}
                       placeholder="במילים שלך, או דוגמה מהרשימה"
-                      disabled={saving}
-                      onBlur={(e) => {
-                        if (e.target.value !== (answers.loop_emotion || ""))
-                          writeAnswer("loop_emotion", e.target.value);
-                      }}
+                      onChange={(e) =>
+                        editContext("loop_emotion", e.target.value)
+                      }
+                      onBlur={saveContextOnBlur}
                     />
                     <datalist id="loop-emotion-options">
                       {[
@@ -1091,7 +1165,7 @@ export default function TraineeJourney({
                   )}
                   <div className="flex justify-end mt-7">
                     <button
-                      disabled={!answer || saving}
+                      disabled={(!answer && !draft.trim()) || saving}
                       className={buttonClass}
                       onClick={next}
                     >
@@ -1248,7 +1322,8 @@ export default function TraineeJourney({
       )}
       {session.coachWhisper &&
         session.coachWhisper !== dismissedWhisper &&
-        !session.participantPause && (
+        !complete &&
+        !paused && (
           <aside
             role="status"
             className="fixed bottom-6 right-5 max-w-sm z-40 rounded-2xl border border-indigo-300/30 bg-[#18243a] p-5 shadow-xl"
@@ -1265,7 +1340,8 @@ export default function TraineeJourney({
         )}
       {session.coachInjectedResource &&
         session.coachInjectedResource !== dismissedResource &&
-        !session.participantPause && (
+        !complete &&
+        !paused && (
           <aside className="fixed bottom-24 right-5 max-w-sm z-40 rounded-2xl border border-teal-300/30 bg-[#18243a] p-5 shadow-xl">
             <p className="text-xs text-teal-300 mb-2">המנחה מציע משאב</p>
             <p>
@@ -1299,24 +1375,24 @@ export default function TraineeJourney({
             </div>
           </aside>
         )}
-      {(session.participantPause || showResource) && (
+      {(paused || showResource) && (
         <ParticipantDialog
           labelledBy="pause-title"
           onClose={() => {
-            if (session.participantPause) save({ participantPause: false });
+            if (paused) save({ participantPause: false });
             setShowResource(false);
           }}
         >
           <Sparkles className="h-8 w-8 text-teal-300 mb-4" />
           <h2 id="pause-title" className="text-2xl font-bold mb-4">
-            {session.participantPause
+            {paused
               ? "יש מקום לעצירה"
               : `רגע עם ${resource?.name || "המשאב שלי"}`}
           </h2>
           <p className="text-slate-300 leading-7">
             אפשר להסתכל סביב, להרגיש את המגע של הרגליים ברצפה או לשתות מים. אין
             צורך לשנות את ההרגשה.{" "}
-            {session.participantPause
+            {paused
               ? "המנחה רואה שביקשת לעצור; נחליט יחד איך להמשיך."
               : "מתי המשאב הזה כבר עזר לך? מה ממנו מתאים לרגע הזה?"}
           </p>
@@ -1356,14 +1432,11 @@ export default function TraineeJourney({
               disabled={saving}
               className={buttonClass}
               onClick={async () => {
-                if (
-                  !session.participantPause ||
-                  (await save({ participantPause: false }))
-                )
+                if (!paused || (await save({ participantPause: false })))
                   setShowResource(false);
               }}
             >
-              {session.participantPause ? "מתאים לי לחזור לשיחה" : "חזרה לשאלה"}
+              {paused ? "מתאים לי לחזור לשיחה" : "חזרה לשאלה"}
             </button>
           </div>
         </ParticipantDialog>

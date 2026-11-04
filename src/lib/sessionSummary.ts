@@ -270,38 +270,97 @@ export function buildSessionSummary(session: SummarySession) {
       id: "meaning",
       label: "מה הבנתי מזה",
       value: firstRecorded(
-        answers.loop_meaning,
         meaningKey ? answers[meaningKey] : undefined,
+        answers.loop_meaning,
       ),
     },
     {
       id: "emotion",
       label: "מה הרגשתי",
       value: firstRecorded(
-        answers.loop_emotion,
         stage === 1 ? answers.step_3_feeling : undefined,
+        answers.loop_emotion,
       ),
     },
     {
       id: "reaction",
       label: "מה עשיתי או רציתי לעשות",
       value: firstRecorded(
-        answers.loop_reaction,
         reactionKey ? answers[reactionKey] : undefined,
+        answers.loop_reaction,
       ),
     },
   ];
+  const mapTitle = stage === 4 ? "הכיוון והדרך קדימה" : "המעגל שביררנו";
+  const map =
+    stage === 4
+      ? [
+          { id: "event", label: "הרגע שביררנו", value: loop[0].value },
+          {
+            id: "goal",
+            label: "מה אני רוצה לקדם",
+            value: firstRecorded(answers.s4_step_1_what_i_want),
+          },
+          {
+            id: "blocker",
+            label: "מה מקשה על הבחירה",
+            value: firstRecorded(answers.s4_step_3_blocker_impact),
+          },
+          { id: "action", label: "הצעד שבחרתי", value: action },
+        ]
+      : loop;
+  const details = (
+    stage === 4
+      ? [
+          {
+            id: "capability",
+            label: "יכולת או תמיכה שכבר זיהיתי",
+            value: firstRecorded(answers.s4_step_2_capability),
+          },
+          {
+            id: "motive",
+            label: "מה זיהיתי מאחורי הבחירה",
+            value: firstRecorded(answers.s4_step_4_secondary_gain),
+          },
+        ]
+      : stage === 3
+        ? [
+            {
+              id: "protection",
+              label: "מה ההגנה מנסה לתת",
+              value: firstRecorded(answers.s3_step_2_secondary_gain),
+            },
+            {
+              id: "quality",
+              label: "האיכות שבחרתי להמשך",
+              value: firstRecorded(answers.new_quality),
+            },
+            {
+              id: "need",
+              label: "מה חשוב לי לשמור",
+              value: firstRecorded(answers.s3_step_3_need),
+            },
+          ]
+        : []
+  ).filter((part) => part.value);
   const takeaway = firstRecorded(
     answers.session_takeaway,
     stage === 2 ? answers.s2_step_10_closure : undefined,
   );
-  const practice = weeklyPractice(
+  const suggestedPractice = weeklyPractice(
     stage,
     answers,
     practiceAction,
     resource?.name,
     pattern?.id,
   );
+  const practice = proposal
+    ? {
+        ...suggestedPractice,
+        title: "התרגול שהותאם במפגש",
+        review: "מה ניסית מתוך התרגול, מה עזר ומה תרצה להתאים להמשך?",
+      }
+    : suggestedPractice;
   let reflection =
     stage === 1
       ? "מיפינו את הקשר בין האירוע, המשמעות שנתת לו והתגובה. הכיוון להמשך הוא להבחין במעגל כשהוא מופיע, לפני שמנסים לשנות אותו."
@@ -336,10 +395,13 @@ export function buildSessionSummary(session: SummarySession) {
     proposal,
     proposalId,
     loop,
+    mapTitle,
+    map,
+    details,
     takeaway,
     reflection,
     practice,
-    taskSuggestion: practice.text,
+    taskSuggestion: suggestedPractice.text,
     afterIntensity: session.blockerStrengthAfter,
     status:
       session.status === "completed"

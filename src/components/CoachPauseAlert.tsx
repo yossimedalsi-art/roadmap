@@ -9,7 +9,9 @@ export default function CoachPauseAlert({
   trainees: Trainee[];
   onOpen: (sessionId: string) => void;
 }) {
-  const paused = sessions.filter((session) => session.participantPause);
+  const paused = sessions.filter(
+    (session) => session.status === "active" && session.participantPause,
+  );
   if (!paused.length) return null;
   return (
     <section

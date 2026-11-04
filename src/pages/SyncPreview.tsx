@@ -60,6 +60,8 @@ export default function SyncPreview() {
               setSession({
                 ...seed,
                 status: "completed",
+                // Legacy completed sessions may still carry an obsolete pause flag.
+                participantPause: stage === 4,
                 journeyStage: stage,
                 phase: 13,
                 resourceArchetype: "power_listen",
@@ -77,6 +79,9 @@ export default function SyncPreview() {
                   s3_step_9_new_contract: "לתת יותר מקום לרצון שלי לצד הפחד",
                   new_quality: "שייכות לצד מקום לרצון שלי",
                   s4_step_1_what_i_want: "ללמוד או ליצור משהו שמעניין אותי",
+                  s4_step_2_capability: "כבר הצלחתי להתמיד בתרגול קצר",
+                  s4_step_3_blocker_impact: "אני מחכה להרגיש מוכן לגמרי",
+                  s4_step_4_secondary_gain: "עניין במה שאני בוחר ללמוד",
                   s4_step_6_action: "זמן קצר שאקדיש לדבר שבחרתי",
                   session_takeaway: "אפשר לתת מקום לרצון שלי גם בתוך קשר",
                 },
@@ -86,6 +91,23 @@ export default function SyncPreview() {
             סיכום · שלב {stage}
           </button>
         ))}
+        <button
+          className="hc-button-secondary"
+          onClick={() =>
+            setSession({
+              ...seed,
+              journeyStage: 2,
+              phase: 3,
+              trigger: "חבר הציע תוכנית אחרת מזו שרציתי",
+              answers: {
+                participant_screen: "question",
+                s2_step_3_interpretation: "אולי אני לא חשוב כאן",
+              },
+            })
+          }
+        >
+          מיפוי · משמעות ורגש
+        </button>
         <button
           className="hc-button-secondary"
           onClick={() =>
