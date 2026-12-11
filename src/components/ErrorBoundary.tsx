@@ -9,7 +9,10 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+export default class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
     this.state = { hasError: false };
@@ -25,19 +28,26 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
   render() {
     if (this.state.hasError) {
+      const english =
+        new URLSearchParams(window.location.search).get("lang") === "en";
+      const demo = window.location.pathname === "/demo";
       return (
         <div
           className="min-h-screen bg-[#0d0f14] text-white flex flex-col items-center justify-center p-6 text-center"
-          dir="rtl"
+          dir={english ? "ltr" : "rtl"}
         >
           <p className="text-lg font-bold max-w-md leading-relaxed mb-6">
-            משהו השתבש. נשמו עמוק — הכל שמור. רעננו את הדף כדי להמשיך.
+            {english
+              ? "Something went wrong. Refresh to start again. Demo answers are not saved."
+              : demo
+                ? "משהו השתבש. אפשר לרענן ולהתחיל מחדש. תשובות הדמו אינן נשמרות."
+                : "משהו השתבש. רעננו את הדף כדי להמשיך."}
           </p>
           <button
             onClick={() => window.location.reload()}
             className="px-6 py-3 bg-amber-500 text-black font-bold rounded-lg hover:bg-amber-400 transition"
           >
-            רענן את הדף
+            {english ? "Refresh the page" : "רענן את הדף"}
           </button>
         </div>
       );

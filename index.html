@@ -10,6 +10,14 @@
       content="מצפן הלב — משחק מונחה לפי שיטת מ.ס.ע. להכיר מנגנונים, לפנות מקום לבחירה ולבחור כיוון אישי."
     />
     <title>מצפן הלב | יוסי מדלסי</title>
+    <script>
+      if (location.pathname === "/demo" && new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        document.title = "HeartCompass Journey — Adults and Teens";
+        document.querySelector('meta[name="description"]').setAttribute("content", "Explore a fictional story in the free HeartCompass game for adults and teens. No sign-up required.");
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
