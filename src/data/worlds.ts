@@ -144,7 +144,7 @@ export const worldsData: World[] = identities.map(
         ? [...resourceEvents]
         : [...openingEvents[theme]];
       const description = isResource
-        ? "דמות שאפשר לתת לה תפקיד של תמיכה, קשב או כיוון — לפי הבחירה שלך."
+        ? "דמות שאפשר לתת לה תפקיד של תמיכה, קשב או כיוון, לפי הבחירה שלך."
         : imagesOfBarriers[id];
       return {
         id,
@@ -178,7 +178,7 @@ const powers: Array<[string, string, string, string, string]> = [
     "מילה שבחרתי",
     "עידוד",
     "💬",
-    "לבחור משפט אמין שעוזר לך לזכור מה חשוב — בלי להבטיח שהכול יסתדר.",
+    "לבחור משפט אמין שעוזר לך לזכור מה חשוב, בלי להבטיח שהכול יסתדר.",
   ],
   [
     "power_breath",
