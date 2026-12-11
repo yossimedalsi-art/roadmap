@@ -23,7 +23,12 @@ function App() {
           <Suspense
             fallback={
               <div className="hc-shell grid place-items-center" role="status">
-                <p className="text-slate-300">מכינים את המרחב…</p>
+                <p className="text-slate-300">
+                  {new URLSearchParams(window.location.search).get("lang") ===
+                  "en"
+                    ? "Preparing your space…"
+                    : "מכינים את המרחב…"}
+                </p>
               </div>
             }
           >
@@ -70,7 +75,10 @@ function App() {
                       <h1 className="text-3xl font-bold mb-4">
                         העמוד הזה לא נמצא
                       </h1>
-                      <a className="hc-button" href="https://www.heartcompass.co.il">
+                      <a
+                        className="hc-button"
+                        href="https://www.heartcompass.co.il"
+                      >
                         חזרה למצפן הלב
                       </a>
                     </div>

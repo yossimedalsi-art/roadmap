@@ -3,10 +3,12 @@ export default function ParticipantDialog({
   children,
   labelledBy,
   onClose,
+  dir = "rtl",
 }: {
   children: ReactNode;
   labelledBy: string;
   onClose: () => void;
+  dir?: "ltr" | "rtl";
 }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function ParticipantDialog({
   }
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className="fixed inset-0 z-[80] bg-[#060d18]/95 backdrop-blur-md p-5 grid place-items-center"
     >
       <div
