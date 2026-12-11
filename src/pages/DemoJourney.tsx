@@ -94,6 +94,11 @@ const text = {
     resume: "להמשיך בקצב שלי",
     end: "לסיים כאן",
     contact: "לבדוק ליווי אישי עם יוסי",
+    download: "להורדת הסיכום עם התרשים (PDF)",
+    downloading: "מכינים את הסיכום...",
+    downloadError: "ההורדה לא הצליחה. אפשר לנסות שוב.",
+    diagram: "מפת הסיפור שבדקנו",
+    pattern: "הדפוס שנבדק",
     contactText:
       "ההיכרות פתחה שאלה על דפוס שחוזר אצלך? אפשר לפנות ליוסי ולבדוק יחד אם ליווי אישי מתאים.",
   },
@@ -180,6 +185,11 @@ const text = {
     resume: "Continue at my pace",
     end: "Finish here",
     contact: "Explore coaching with Yossi",
+    download: "Download the summary and diagram (PDF)",
+    downloading: "Preparing your summary...",
+    downloadError: "The download did not complete. Please try again.",
+    diagram: "The story map we explored",
+    pattern: "Pattern explored",
     contactText:
       "Did this introduction raise a question about a pattern in your life? Contact Yossi to explore whether personal coaching fits.",
   },
@@ -204,6 +214,8 @@ export default function DemoExperience() {
   const [action, setAction] = useState("");
   const [motive, setMotive] = useState("");
   const [paused, setPaused] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const catalog = useMemo(
     () => demoCatalog(language, audience || "youth"),
@@ -250,6 +262,7 @@ export default function DemoExperience() {
     setAction("");
     setMotive("");
     setPaused(false);
+    setDownloadError(false);
   }
   function context(
     nextLanguage: DemoLanguage,
@@ -264,6 +277,28 @@ export default function DemoExperience() {
   }
   const card = (yes: boolean) =>
     `rounded-2xl border p-4 text-start transition ${yes ? "border-amber-200 bg-amber-200/10" : "border-white/10 bg-white/[0.03] hover:border-white/30"}`;
+  async function downloadSummary() {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError(false);
+    try {
+      const { downloadDemoSummary } = await import("../lib/demoSummary");
+      await downloadDemoSummary({
+        language,
+        audience: audience ? c[audience] : "",
+        pattern: mechanism?.title || "",
+        event: scenario?.title || "",
+        meaning: meaning.trim() || c.noMeaning,
+        action,
+        motive,
+        resource: resource?.name || "",
+      });
+    } catch {
+      setDownloadError(true);
+    } finally {
+      setDownloading(false);
+    }
+  }
   return (
     <div className="hc-shell" dir={english ? "ltr" : "rtl"} lang={language}>
       <header className="hc-site-header border-b border-white/10 flex-wrap gap-4">
@@ -580,22 +615,62 @@ export default function DemoExperience() {
                 )}
                 {step === 5 && (
                   <>
+                    <figure className="hc-panel p-6 mb-5">
+                      <figcaption className="text-xl font-bold mb-3">
+                        {c.diagram}
+                      </figcaption>
+                      <p className="text-amber-200 mb-5">
+                        {c.pattern}: {mechanism?.title}
+                      </p>
+                      <ol className="space-y-3">
+                        {[
+                          scenario?.title,
+                          meaning.trim() || c.noMeaning,
+                          action,
+                        ].map((value, i) => (
+                          <li key={c.labels[i]}>
+                            <div className="rounded-xl border border-white/15 bg-white/5 p-4">
+                              <p className="hc-kicker mb-1">
+                                {i + 1}. {c.labels[i]}
+                              </p>
+                              <p className="text-slate-100">
+                                <bdi>{value}</bdi>
+                              </p>
+                            </div>
+                            {i < 2 && (
+                              <p
+                                className="text-center text-amber-200 text-2xl mt-2"
+                                aria-hidden="true"
+                              >
+                                ↓
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    </figure>
                     <dl className="hc-panel p-6 space-y-5">
-                      {[
-                        scenario?.title,
-                        meaning.trim() || c.noMeaning,
-                        action,
-                        motive,
-                        resource?.name,
-                      ].map((value, i) => (
-                        <div key={c.labels[i]}>
-                          <dt className="hc-kicker mb-1">{c.labels[i]}</dt>
+                      {[motive, resource?.name].map((value, i) => (
+                        <div key={c.labels[i + 3]}>
+                          <dt className="hc-kicker mb-1">{c.labels[i + 3]}</dt>
                           <dd className="text-lg text-slate-200">
                             <bdi>{value}</bdi>
                           </dd>
                         </div>
                       ))}
                     </dl>
+                    <button
+                      className="hc-button hc-button-secondary mt-5"
+                      disabled={downloading}
+                      onClick={downloadSummary}
+                    >
+                      {downloading ? c.downloading : c.download}
+                    </button>
+                    {downloadError && (
+                      <p role="alert" className="text-amber-200 mt-3">
+                        {c.downloadError}
+                      </p>
+                    )}
                     <p className="mt-7 rounded-2xl border border-emerald-200/20 bg-emerald-200/5 p-5">
                       {c.grounding}
                     </p>
