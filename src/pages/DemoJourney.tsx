@@ -63,6 +63,8 @@ const text = {
     unclear: "עדיין לא ברור מה אורי מבין מזה",
     meaning: "מחשבה אפשרית של אורי במילים שלך",
     meaningHint: "אפשר לכתוב משפט, או להמשיך בלי תשובה.",
+    action: "אפשרות אחרת לאורי במילים שלך",
+    actionHint: "אפשר להציע צעד שמתאים לאירוע, או לבחור מהרשימה.",
     motive: "מה עשוי להניע את הבחירה הזאת של אורי?",
     motives: [
       "משהו שחשוב לאורי",
@@ -153,6 +155,8 @@ const text = {
     unclear: "It is not clear yet what Ori makes of this",
     meaning: "A possible thought for Ori, in your words",
     meaningHint: "Write a sentence, or continue without an answer.",
+    action: "Another option for Ori, in your words",
+    actionHint: "Suggest a step that fits the event, or choose from the list.",
     motive: "What might be behind Ori's choice?",
     motives: [
       "Something that matters to Ori",
@@ -515,6 +519,7 @@ export default function DemoExperience() {
                 )}
                 {step === 3 && (
                   <>
+                    <p className="text-lg mb-4">{scenario?.meaningQuestion}</p>
                     <fieldset className="space-y-3 mb-6">
                       <legend className="text-sm text-amber-200 mb-3">
                         {c.thoughts}
@@ -571,6 +576,7 @@ export default function DemoExperience() {
                         {c.labels[1]}: <bdi>{meaning}</bdi>
                       </p>
                     )}
+                      <p className="text-lg mb-4">{scenario?.actionQuestion}</p>
                     <div className="space-y-2">
                       {scenario?.actionOptions.map((option) => (
                         <button
@@ -586,6 +592,20 @@ export default function DemoExperience() {
                         </button>
                       ))}
                     </div>
+                      <label htmlFor="demo-action" className="block text-sm mt-6 mb-2">
+                        {c.action}
+                      </label>
+                      <textarea
+                        id="demo-action"
+                        className="hc-input w-full min-h-24"
+                        value={action}
+                        maxLength={500}
+                        placeholder={c.actionHint}
+                        onChange={(event) => {
+                          setAction(event.target.value);
+                          setMotive("");
+                        }}
+                      />
                     <fieldset className="mt-7">
                       <legend className="text-sm mb-3 text-slate-200">
                         {c.motive}
@@ -605,7 +625,7 @@ export default function DemoExperience() {
                     </fieldset>
                     <button
                       className="hc-button mt-7"
-                      disabled={!action || !motive}
+                      disabled={!action.trim() || !motive}
                       onClick={() => setStep(5)}
                     >
                       {c.finish}
