@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 const temporary = mkdtempSync(join(tmpdir(), "hc-demo-"));
-for (const name of ["scenarioContent", "mechanisms", "worlds", "demoCatalog"]) {
+for (const name of ["scenarioContent", "mechanisms", "worlds", "demoChoices", "demoCatalog"]) {
   const source = readFileSync(
     new URL(`../src/data/${name}.ts`, import.meta.url),
     "utf8",
@@ -20,7 +20,7 @@ for (const name of ["scenarioContent", "mechanisms", "worlds", "demoCatalog"]) {
   writeFileSync(
     join(temporary, `${name}.mjs`),
     output.replace(
-      /from ["']\.\/(mechanisms|scenarioContent|worlds)["']/g,
+      /from ["']\.\/(mechanisms|scenarioContent|worlds|demoChoices)["']/g,
       'from "./$1.mjs"',
     ),
   );
@@ -42,17 +42,19 @@ test("all four demo catalogs retain every canonical pattern and resolvable chara
       );
       for (const item of catalog) {
         assert.ok(demoCharacter(item.archetypeId, language)?.name);
-        assert.ok(item.scenarios.length >= 2);
+        assert.equal(item.scenarios.length, 4, `${language}/${audience}/${item.id}: events`);
         assert.equal(
           new Set(item.scenarios.map((s) => s.id)).size,
           item.scenarios.length,
         );
         for (const scenario of item.scenarios) {
-          assert.ok(
-            scenario.title &&
-              scenario.meaningOptions.length >= 2 &&
-              scenario.actionOptions.length >= 3,
-          );
+          const context = `${language}/${audience}/${scenario.id}`;
+          assert.ok(scenario.title && scenario.meaningQuestion && scenario.actionQuestion, context);
+          // The UI adds the fourth, unresolved meaning; actions include observation and postponement.
+          assert.equal(scenario.meaningOptions.length, 3, `${context}: meanings`);
+          assert.equal(new Set(scenario.meaningOptions).size, 3, `${context}: distinct meanings`);
+          assert.equal(scenario.actionOptions.length, 5, `${context}: actions`);
+          assert.equal(new Set(scenario.actionOptions).size, 5, `${context}: distinct actions`);
         }
       }
     }
@@ -83,9 +85,17 @@ test("adult situations differ from teen situations and Hebrew teen scenarios ret
     /school|teacher|classroom|graded test/i,
   );
   const he = demoCatalog("he", "youth");
-  he.forEach((item, i) =>
-    assert.deepEqual(item.scenarios, mechanisms[i].scenarios),
-  );
+  he.forEach((item, i) => {
+    item.scenarios.forEach((scenario, j) => {
+      const original = mechanisms[i].scenarios[j];
+      assert.equal(scenario.id, original.id);
+      assert.equal(scenario.title, original.title);
+      assert.equal(scenario.meaningQuestion, original.meaningQuestion);
+      assert.equal(scenario.actionQuestion, original.actionQuestion);
+      assert.deepEqual(scenario.meaningOptions.slice(0, 2), original.meaningOptions);
+      assert.deepEqual(scenario.actionOptions, original.actionOptions);
+    });
+  });
 });
 test("search supports everyday English and a true empty state", () => {
   const catalog = demoCatalog("en", "adult");

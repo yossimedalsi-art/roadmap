@@ -1,5 +1,6 @@
 import { mechanisms } from "./mechanisms";
 import { goodPowersData, worldsData } from "./worlds";
+import { demoChoices } from "./demoChoices";
 
 export type DemoLanguage = "he" | "en";
 export type DemoAudience = "adult" | "youth";
@@ -838,11 +839,15 @@ export function demoCatalog(language: DemoLanguage, audience: DemoAudience) {
       adultEn,
     ] = copy;
     const [heThought, heAlternative, heAction] = adultPossibilities[source.id];
+      const choices = demoChoices[source.id];
+      if (!choices) throw new Error(`Missing demo choices: ${source.id}`);
+      const locale = language === "he" ? 0 : 1;
     const events =
       audience === "adult"
-        ? language === "en"
-          ? adultEn
-          : adultHe
+          ? [
+              ...(language === "en" ? adultEn : adultHe),
+              ...choices.adultEvents.map((pair) => pair[locale]),
+            ]
         : youthEvents;
     return {
       id: source.id,
@@ -859,23 +864,36 @@ export function demoCatalog(language: DemoLanguage, audience: DemoAudience) {
           : source.aliases,
       scenarios:
         language === "he" && audience === "youth"
-          ? source.scenarios
+            ? source.scenarios.map((scenario) => ({
+                ...scenario,
+                meaningOptions: [...scenario.meaningOptions, choices.meaning[0]],
+              }))
           : events.map((event, index) => ({
               id: `${source.id}_${audience}_${index}`,
               title: event,
+              meaningQuestion:
+                language === "en"
+                  ? "What might Ori be telling himself about what happened?"
+                  : "מה אורי עשוי לומר לעצמו על מה שקרה?",
               meaningOptions:
                 language === "en"
-                  ? [thought, alternative]
-                  : [heThought, heAlternative],
+                  ? [thought, alternative, choices.meaning[1]]
+                  : [heThought, heAlternative, choices.meaning[0]],
+              actionQuestion:
+                language === "en"
+                  ? "Given this event and the meaning you chose, what could Ori try?"
+                  : "בהתחשב באירוע ובמשמעות שבחרת, מה אורי יכול לנסות?",
               actionOptions:
                 language === "en"
                   ? [
                       action,
+                      ...choices.actions.map((pair) => pair[1]),
                       "Observe before choosing an action",
                       "Do not choose an action yet",
                     ]
                   : [
                       heAction,
+                      ...choices.actions.map((pair) => pair[0]),
                       "להתבונן לפני בחירת פעולה",
                       "עדיין לא לבחור פעולה",
                     ],
@@ -932,7 +950,8 @@ export function searchDemoCatalog(
       .replace(/[\u0591-\u05c7]/g, "")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
-  const terms = normalize(query).split(" ").filter(Boolean);
+  const phrase = normalize(query);
+  const terms = phrase.split(" ").filter(Boolean);
   return catalog.filter((item) => {
     const text = normalize(
       [
@@ -943,5 +962,10 @@ export function searchDemoCatalog(
       ].join(" "),
     );
     return terms.every((term) => text.includes(term));
+  }).sort((a, b) => {
+    // Prefer an explicit pattern name or everyday alias over incidental event words.
+    const matchesName = (item: (typeof catalog)[number]) =>
+      phrase.length > 0 && [item.title, ...item.aliases].some((name) => normalize(name).includes(phrase));
+    return Number(matchesName(b)) - Number(matchesName(a));
   });
 }
