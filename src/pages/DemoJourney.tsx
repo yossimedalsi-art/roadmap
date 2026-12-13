@@ -576,7 +576,7 @@ export default function DemoExperience() {
                         {c.labels[1]}: <bdi>{meaning}</bdi>
                       </p>
                     )}
-                      <p className="text-lg mb-4">{scenario?.actionQuestion}</p>
+                    <p className="text-lg mb-4">{scenario?.actionQuestion}</p>
                     <div className="space-y-2">
                       {scenario?.actionOptions.map((option) => (
                         <button
@@ -592,20 +592,24 @@ export default function DemoExperience() {
                         </button>
                       ))}
                     </div>
-                      <label htmlFor="demo-action" className="block text-sm mt-6 mb-2">
-                        {c.action}
-                      </label>
-                      <textarea
-                        id="demo-action"
-                        className="hc-input w-full min-h-24"
-                        value={action}
-                        maxLength={500}
-                        placeholder={c.actionHint}
-                        onChange={(event) => {
-                          setAction(event.target.value);
-                          setMotive("");
-                        }}
-                      />
+                    <label
+                      htmlFor="demo-action"
+                      className="block text-sm mt-6 mb-2"
+                    >
+                      {c.action}
+                    </label>
+                    <textarea
+                      id="demo-action"
+                      dir="auto"
+                      className="hc-input min-h-24"
+                      value={action}
+                      maxLength={500}
+                      placeholder={c.actionHint}
+                      onChange={(event) => {
+                        setAction(event.target.value);
+                        setMotive("");
+                      }}
+                    />
                     <fieldset className="mt-7">
                       <legend className="text-sm mb-3 text-slate-200">
                         {c.motive}
